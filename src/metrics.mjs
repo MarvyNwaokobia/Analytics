@@ -400,17 +400,23 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
         pct: actual === null ? null : Math.round((1000 * actual) / t.value) / 10,
       }
     })
-    let prev = sStart
+    // The season is counted from `start` (GoodData's Season 5 window opens on 1 November), while the
+    // two-week epochs follow the program schedule from `kickoff`. The days in between are a pre-kickoff period.
+    const window_ = (a, b) => ({
+      status: now >= b ? 'done' : now >= a ? 'live' : 'upcoming',
+      txs: txCount(a, b), gMoved: moved(a, b), gSpent: sumKind('in', a, b), revenue: revenue(a, b), staked: sumKind('duelStake', a, b),
+      rewards: rewards(a, b), newPlayers: [...players].filter((w) => inWin(playerSince(w), a, b)).length,
+      activePlayers: activePlayers(a, b).size,
+    })
+    const kickoff = s.kickoff ? tsOf(s.kickoff) : sStart
+    const preKickoff = kickoff > sStart
+      ? { epoch: 0, label: 'Pre-kickoff', start: dayKey(sStart), end: dayKey(kickoff - DAY), ...window_(sStart, kickoff) }
+      : null
+    let prev = kickoff
     const epochs = s.epochEnds.map((end, i) => {
       const a = prev, b = tsOf(end) + DAY
       prev = b
-      return {
-        epoch: i + 1, start: dayKey(a), end,
-        status: now >= b ? 'done' : now >= a ? 'live' : 'upcoming',
-        txs: txCount(a, b), gMoved: moved(a, b), gSpent: sumKind('in', a, b), revenue: revenue(a, b), staked: sumKind('duelStake', a, b),
-        rewards: rewards(a, b), newPlayers: [...players].filter((w) => inWin(playerSince(w), a, b)).length,
-        activePlayers: activePlayers(a, b).size,
-      }
+      return { epoch: i + 1, start: dayKey(a), end, ...window_(a, b) }
     })
     // Season-to-date counters, counting only from the season start. Zero (and no daily series) until it starts.
     const win = [sStart, upto]
@@ -445,7 +451,7 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
     // counting them toward season targets.
     const lead = (s.preSeasonDays ?? 30) * DAY
     const preSeasonPrizes = programs.filter((pg) => pg.paidG > 0 && pg.lastPaid && tsOf(pg.lastPaid) >= sStart - lead && tsOf(pg.lastPaid) < sStart)
-    season = { preSeasonPrizes, name: s.name, start: s.start, end: s.epochEnds[s.epochEnds.length - 1], started, counters, days: sDays, targets, epochs }
+    season = { preSeasonPrizes, name: s.name, start: s.start, kickoff: s.kickoff ?? s.start, preKickoff, end: s.epochEnds[s.epochEnds.length - 1], started, counters, days: sDays, targets, epochs }
   }
 
   return {

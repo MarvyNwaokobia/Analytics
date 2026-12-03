@@ -164,7 +164,7 @@ section{padding:84px 0 0;position:relative}
 .tl{position:relative;padding:34px 8px 8px}
 .rail{position:absolute;left:6%;right:6%;top:62px;height:3px;background:var(--line);border-radius:3px;z-index:0}
 .rail i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold-3),var(--gold-2));border-radius:3px;transition:width 1.8s var(--ease);box-shadow:0 0 12px var(--gold-glow)}
-.steps{position:relative;z-index:1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.steps{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--n,6),1fr);gap:6px}
 .step{background:none;border:0;text-align:center;padding:0 2px 6px}
 .hex{width:56px;height:62px;margin:0 auto;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--line-2);position:relative;transition:transform .35s var(--ease),background .3s}
 .hex::before{content:"";position:absolute;inset:2px;clip-path:inherit;background:var(--surf)}
@@ -444,7 +444,7 @@ function renderSeason(){
     :`<div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="disp" style="font-size:34px">Day <b class="gold-text">${Math.min(Math.ceil(elapsed)||1,Math.round(total))}</b></span><span style="color:var(--mut)">of ${Math.round(total)}</span></div>
     <div class="prog"><i data-w="${(elapsed/total*100).toFixed(1)}"></i></div><div class="dayline"><span>${dfmt(S.start)}</span><span>${n(Math.max(0,total-elapsed),0)} days left</span><span>${dfmt(S.end)}</span></div></div>`;
   $('panelIn').innerHTML=`<div><span class="kicker">GoodBuilders · Season 5</span><h3>${esc(S.name)}</h3><div class="dates">${range} · all times UTC</div>
-    <p style="color:var(--mut);margin:14px 0 0;max-width:46ch">${state==='pre'?'Valor enters the season with its live player base as the starting line. From launch day every transaction, G$ and new player is counted against the targets below.':'Counted live from the chain against the season targets below.'}</p></div><div>${cd}</div>`;
+    <p style="color:var(--mut);margin:14px 0 0;max-width:46ch">${state==='pre'?'Valor enters the season with its live player base as the starting line. From launch day every transaction, G$ and new player is counted against the targets below.':`Counted live from the chain against the season targets below, from ${dfmt(S.start,{month:'long',day:'numeric'})} to match GoodDollar's Season 5 report. The six two-week epochs run from the ${dfmt(S.kickoff,{month:'long',day:'numeric'})} kickoff.`}</p></div><div>${cd}</div>`;
   clearInterval(window._cd);
   if(state==='pre'){const tick=()=>{const ms=Math.max(0,start-Date.now());const v=[Math.floor(ms/DAY),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60];
       document.querySelectorAll('#cd b').forEach((b,i)=>{const s=String(v[i]).padStart(2,'0');if(b.textContent!==s)b.textContent=s});if(ms<=0){clearInterval(window._cd);load()}};tick();window._cd=setInterval(tick,1000)}
@@ -468,13 +468,13 @@ function renderSeason(){
         <div class="n">${esc(t.label)}</div><div class="t num">${t.actual==null?'Not on-chain':`${n(t.actual,isRet?1:0)}${isRet?'%':''} of ${compact(t.target,1e4)}${isRet?'%':''}`}</div></div>`}).join('')}</div>`}).join('');
 
   /* epochs */
-  const E=S.epochs;let sel=Math.max(0,E.findIndex(e=>e.status==='active'||e.status==='live'));
+  const E=S.preKickoff?[S.preKickoff,...S.epochs]:S.epochs;let sel=Math.max(0,E.findIndex(e=>e.status==='active'||e.status==='live'));
   const lbl=s=>({upcoming:'Upcoming',active:'Live',live:'Live',done:'Complete',complete:'Complete',ended:'Complete'}[s]||s);
   const cls=s=>s==='active'||s==='live'?'live':s==='upcoming'?'':'done';
-  $('steps').innerHTML=E.map((e,i)=>`<button class="step ${cls(e.status)}" data-i="${i}" aria-label="Epoch ${e.epoch}"><div class="hex"><b>${e.epoch}</b></div><div class="d">${dfmt(e.start)} – ${dfmt(e.end)}</div><div class="st">${lbl(e.status)}</div></button>`).join('');
+  $('steps').style.setProperty('--n',E.length);$('steps').innerHTML=E.map((e,i)=>`<button class="step ${cls(e.status)}" data-i="${i}" aria-label="${e.label||'Epoch '+e.epoch}"><div class="hex"><b>${e.epoch||'P'}</b></div><div class="d">${dfmt(e.start)} – ${dfmt(e.end)}</div><div class="st">${lbl(e.status)}</div></button>`).join('');
   $('railFill').dataset.w=Math.min(100,(elapsed/total)*100).toFixed(1);
   const paint=()=>{const e=E[sel];document.querySelectorAll('.step').forEach((b,i)=>b.classList.toggle('sel',i===sel));
-    $('detail').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h4>Epoch ${e.epoch}</h4><div style="color:var(--mut);font-size:13px">${dfmt(e.start,{month:'long',day:'numeric'})} to ${dfmt(e.end,{month:'long',day:'numeric'})}${e.status==='upcoming'?' · Demo Day closes the epoch':''}</div></div><span class="chip ${cls(e.status)==='live'?'ok':cls(e.status)==='done'?'gold':''}">${lbl(e.status)}</span></div>
+    $('detail').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h4>${e.label||'Epoch '+e.epoch}</h4><div style="color:var(--mut);font-size:13px">${dfmt(e.start,{month:'long',day:'numeric'})} to ${dfmt(e.end,{month:'long',day:'numeric'})}${e.epoch&&e.status==='upcoming'?' · Demo Day closes the epoch':''}${e.epoch?'':' · counted toward the season, before the first epoch'}</div></div><span class="chip ${cls(e.status)==='live'?'ok':cls(e.status)==='done'?'gold':''}">${lbl(e.status)}</span></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${[['Transactions',e.txs],['New players',e.newPlayers],['Active',e.activePlayers],['G$ moved',e.gMoved],['G$ spent',e.gSpent],['Revenue',e.revenue],['Rewards',e.rewards]].map(([l,v])=>`<div class="mini"><div class="l">${l}</div><div class="v num"><span data-count="${v||0}">0</span></div></div>`).join('')}</div>`;
     $('detail').querySelectorAll('[data-count]').forEach(c=>{c.dataset.cur=0;countTo(c,Number(c.dataset.count),compact,900)})};
   $('steps').onclick=ev=>{const b=ev.target.closest('.step');if(!b)return;sel=Number(b.dataset.i);paint()};paint();

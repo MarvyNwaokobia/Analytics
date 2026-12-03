@@ -79,7 +79,8 @@
       ],
       "season": {
         "name": "GoodBuilders Season 5",
-        "start": "2026-11-16",
+        "start": "2026-11-01",
+        "kickoff": "2026-11-16",
         "epochEnds": [
           "2026-11-29",
           "2026-12-13",
