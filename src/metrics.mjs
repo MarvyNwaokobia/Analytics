@@ -277,7 +277,9 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   // Runs started, by mode, from AttemptStarted (the only game-record event that names its mode). Endless and
   // Seasonal runs are recorded since 2026-11-23, Gauntlet runs since 2026-08-29. Only players count.
   const RUN_MODES = ['endless', 'seasonal', 'gauntlet']
-  const runEvents = events.filter((e) => e.event === 'AttemptStarted' && isPlayerish(e.args.player.toLowerCase()))
+  // AttemptStarted also marks duel entries (modes duel_create / duel_join, the player's own record of
+  // opening or joining a duel). Those still count toward activity, but they are not runs.
+  const runEvents = events.filter((e) => e.event === 'AttemptStarted' && RUN_MODES.includes(e.args.mode) && isPlayerish(e.args.player.toLowerCase()))
   const runsIn = (a, b) => {
     const out = Object.fromEntries(RUN_MODES.map((m) => [m, 0]))
     for (const e of runEvents) if (inWin(e.ts, a, b)) out[e.args.mode] = (out[e.args.mode] ?? 0) + 1
