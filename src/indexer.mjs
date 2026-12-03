@@ -90,6 +90,7 @@ export async function indexProject({ db, client, cfg, key, project, log = consol
   }
   await indexRevenueWallets({ db, client, cfg, key, project, head, log })
   await syncPrograms({ db, key, project, log })
+  await syncGroups({ db, key, project, log })
   await fillBlockTimes({ db, client, key, log })
 }
 
@@ -183,6 +184,23 @@ export async function checkVerified({ db, client, cfg, key, project, log = conso
 
 // Season and referral-campaign ids, from the project's public list plus any listed in config. A failed fetch
 // keeps what was stored last time, so one API hiccup never unlabels prizes.
+// Groups live in the Valor database, so they come from its public API. A failed fetch keeps the last snapshot.
+async function syncGroups({ db, key, project, log }) {
+  const url = project.groups?.url
+  if (!url) return
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const body = await res.json()
+    if (!Array.isArray(body.groups)) throw new Error('no groups array')
+    const groups = body.groups.map((g) => ({ slug: g.slug, name: g.name, members: g.members ?? 0, playing: g.playing ?? 0 }))
+    db.prepare(`INSERT INTO groups_snapshot VALUES (?,?,?) ON CONFLICT(project) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at`)
+      .run(key, JSON.stringify(groups), Math.floor(Date.now() / 1000))
+  } catch (e) {
+    log(`[${key}] groups: could not fetch ${url} (${e.message}); keeping the last snapshot`)
+  }
+}
+
 async function syncPrograms({ db, key, project, log }) {
   const cfg = project.prizePrograms
   if (!cfg) return

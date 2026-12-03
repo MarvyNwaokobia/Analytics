@@ -36,6 +36,10 @@ export function openDb(file = path.join(dir, '..', 'data', 'analytics.db')) {
       starts_at TEXT, ends_at TEXT,
       PRIMARY KEY (project, kind, id)
     );
+    -- Groups (schools, communities) from the Valor API. Not on-chain; the last good snapshot is kept.
+    CREATE TABLE IF NOT EXISTS groups_snapshot (
+      project TEXT PRIMARY KEY, body TEXT NOT NULL, fetched_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS blocks (block INTEGER PRIMARY KEY, ts INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS cursor (project TEXT PRIMARY KEY, last_block INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS verified (

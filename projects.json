@@ -45,6 +45,9 @@
         "maxDaysStakeToPayout": 30,
         "maxPayoutChunk": 10000
       },
+      "groups": {
+        "url": "https://valor-production.up.railway.app/groups"
+      },
       "prizePrograms": {
         "url": "https://valor-production.up.railway.app/seasons/programs",
         "refFormats": {

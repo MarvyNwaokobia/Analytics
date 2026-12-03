@@ -370,6 +370,13 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   const lastDone = [...weekly].reverse().find((w) => w.retainedNextWeek !== null && w.active > 0)
   const latestRetentionPct = lastDone ? Math.round((1000 * lastDone.retainedNextWeek) / lastDone.active) / 10 : null
 
+  // ---- Groups (off-chain, from the Valor API via the indexer)
+  let groups = null, groupsFetchedAt = null
+  try {
+    const g = db.prepare('SELECT body, fetched_at FROM groups_snapshot WHERE project = ?').get(key)
+    if (g) { groups = JSON.parse(g.body); groupsFetchedAt = new Date(g.fetched_at * 1000).toISOString() }
+  } catch { /* table missing on an old index: groups stay unknown */ }
+
   // ---- Season
   let season = null
   if (project.season) {
@@ -392,8 +399,10 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
       monthlyActive: activePlayers(sStart - 30 * DAY, sStart).size,
       weeklyActive: activePlayers(sStart - 7 * DAY, sStart).size,
     }
+    // Off-chain targets: groups with at least one member, from the last Valor API snapshot.
+    const offchain = { groups: groups ? groups.filter((g) => g.members > 0).length : null }
     const targets = Object.entries(s.targets).map(([id, t]) => {
-      const actual = t.kind === 'offchain' ? null : (stock[id] ?? flow[id] ?? null)
+      const actual = t.kind === 'offchain' ? (offchain[id] ?? null) : (stock[id] ?? flow[id] ?? null)
       return {
         id, label: t.label, kind: t.kind, target: t.value, actual,
         baseline: baseline[id] ?? (t.kind === 'flow' ? 0 : null),
@@ -470,10 +479,10 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
       revenue: 'G$ Valor keeps: marketplace sales and resale fees, plus the withdrawal fee (relay-sent transfers into the treasury), plus the duel house cut (stake pair minus the winner\'s prize).',
       withdrawFee: 'The cut of each in-app withdrawal, sent by the relay to the treasury wallet. G$ sent to the treasury by hand is not counted.',
       duelCut: 'A reward-pool payout counts as a duel win when it equals the winner\'s share of a stake tier and the winner staked that tier in the previous 30 days. The cut stays in the pool.',
-      offchain: 'Groups are not in these contracts (they live in the Valor database).',
+      offchain: 'Groups are not in these contracts. They come from the Valor database through its public API: a group counts once it has at least one member.',
     },
     excludedWallets: [...excluded].map(([wallet, label]) => ({ wallet, label })),
-    totals, prizePrograms: programs, days, weekly, latestRetentionPct, season,
+    groups, groupsFetchedAt, totals, prizePrograms: programs, days, weekly, latestRetentionPct, season,
   }
 }
 
