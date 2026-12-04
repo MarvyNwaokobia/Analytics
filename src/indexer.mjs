@@ -92,6 +92,7 @@ export async function indexProject({ db, client, cfg, key, project, log = consol
   await syncPrograms({ db, key, project, log })
   await syncGroups({ db, key, project, log })
   await fillBlockTimes({ db, client, key, log })
+  await indexTxSenders({ db, client, key, project, log })
 }
 
 // G$ received by the project's revenue wallets (wallets that are not game contracts, such as the
@@ -141,6 +142,34 @@ async function indexRevenueWallets({ db, client, cfg, key, project, head, log })
 }
 
 // Timestamps for every block that has a project log or flow.
+// The sender of every transaction since the season window opened (GoodData counts from
+// project.season.start). Logs don't carry it, so it's one getTransaction per new tx.
+async function indexTxSenders({ db, client, key, project, log }) {
+  const since = project.season?.start ? Math.floor(new Date(project.season.start + 'T00:00:00Z').getTime() / 1000) : 0
+  const missing = db.prepare(
+    `SELECT tx_hash, MIN(block) AS block FROM (
+       SELECT l.tx_hash, l.block FROM logs l JOIN blocks b ON b.block = l.block WHERE l.project = ? AND b.ts >= ?
+       UNION ALL
+       SELECT f.tx_hash, f.block FROM gd_flows f JOIN blocks b ON b.block = f.block WHERE f.project = ? AND b.ts >= ?
+     ) t
+     WHERE NOT EXISTS (SELECT 1 FROM tx_senders s WHERE s.project = ? AND s.tx_hash = t.tx_hash)
+     GROUP BY tx_hash LIMIT 20000`,
+  ).all(key, since, key, since, key)
+  if (!missing.length) return
+  const ins = db.prepare('INSERT OR IGNORE INTO tx_senders VALUES (?,?,?,?)')
+  const PAR = 12
+  for (let i = 0; i < missing.length; i += PAR) {
+    const batch = missing.slice(i, i + PAR)
+    const got = await Promise.all(batch.map(async (m) => {
+      try { return [m, (await client.getTransaction({ hash: m.tx_hash })).from.toLowerCase()] } catch { return [m, null] }
+    }))
+    db.exec('BEGIN')
+    for (const [m, from] of got) if (from) ins.run(key, m.tx_hash, from, m.block)
+    db.exec('COMMIT')
+    if ((i / PAR) % 100 === 0) log(`[${key}] tx senders ${Math.min(i + PAR, missing.length)} / ${missing.length}`)
+  }
+}
+
 async function fillBlockTimes({ db, client, key, log }) {
   const need = db.prepare(`
     SELECT block FROM (

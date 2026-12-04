@@ -272,7 +272,7 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
   <div class="wrap in">
     <a class="brand" href="#top"><img src="assets/valor-mark.png" alt="Valor"><span><b>VALOR</b><small>ANALYTICS</small></span></a>
     <nav class="links" aria-label="Sections">
-      <a href="#season">Season 5</a><a href="#explorer">Explorer</a><a href="#alltime">All time</a><a href="#method">Method</a>
+      <a href="#season">Season 5</a><a href="#gooddata">GoodData view</a><a href="#explorer">Explorer</a><a href="#alltime">All time</a><a href="#method">Method</a>
     </nav>
     <div class="sp"></div>
     <span class="live" id="live"><span class="pulse"></span><span id="liveTxt">Loading</span></span>
@@ -311,6 +311,13 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
       <div class="tl"><div class="rail"><i id="railFill"></i></div><div class="steps" id="steps"></div></div>
       <div class="card detail" id="detail"></div>
     </div>
+  </section>
+
+  <section id="gooddata">
+    <div class="sh rv"><div><span class="kicker">Source of truth</span><h2>As GoodData counts it</h2><p id="gdSub"></p></div></div>
+    <div class="grid g3" id="gdKpis"></div>
+    <div class="sub rv">Week by week</div>
+    <div class="card rv" style="overflow-x:auto"><div id="gdWeeks"></div></div>
   </section>
 
   <section id="explorer">
@@ -480,6 +487,21 @@ function renderSeason(){
   $('steps').onclick=ev=>{const b=ev.target.closest('.step');if(!b)return;sel=Number(b.dataset.i);paint()};paint();
 }
 
+function renderGoodData(){
+  const G=D.gooddata;if(!G){$('gooddata').hidden=true;document.querySelector('.links a[href="#gooddata"]').hidden=true;return}
+  const pct=(v)=>v==null?'n/a':`<span data-count="${v}" data-f="n">0</span>`;
+  $('gdSub').textContent=`GoodData counts a wallet only when it sends a transaction to a Valor contract. Since ${dfmt(G.since,{month:'long',day:'numeric'})}; GoodData's figures include the relay, "players" leave it out.`;
+  const share=G.txsWithSender?Math.round(100*G.txsByPlayers/G.txsWithSender):0;
+  $('gdKpis').innerHTML=
+    kpi('Transactions',G.txs,`${n(G.txsByPlayers)} sent by players, ${n(G.txsByRelay)} by the relay (${share}% player-sent)`,{f:'n'})+
+    kpi('Active wallets',G.activeWallets,`${n(G.activePlayers)} players, the rest are Valor's relay and team wallets`,{f:'n'})+
+    kpi('Verified active',G.verifiedActive,`${n(G.verifiedActivePlayers)} players, GoodDollar-verified now`,{f:'n'})+
+    kpi('Onboarded wallets',G.onboarded,'first transaction within 24h of verifying',{f:'n'})+
+    kpi('Week-1 retention',pct(G.retentionWeek1Pct),`${n(G.retentionBack)} of ${n(G.retentionCohort)} new wallets came back the next week`,{unit:G.retentionWeek1Pct==null?'':'%'});
+  const rows=G.weekly.map(w=>`<tr><td>${dfmt(w.weekStart,{month:'short',day:'numeric'})}</td><td class="num">${n(w.wallets)}</td><td class="num">${n(w.players)}</td><td class="num">${n(w.newPlayers)}</td><td class="num">${n(w.txsByPlayers)}</td><td class="num">${n(w.txsByRelay)}</td></tr>`).join('');
+  $('gdWeeks').innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--dim);text-align:left"><th>Week of</th><th>Wallets</th><th>Players</th><th>New players</th><th>Player-sent txs</th><th>Relay-sent txs</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function renderAllTime(){
   const t=D.totals,days=D.days;
   $('atSub').textContent=`Since ${dfmt(D.startDate,{month:'long',day:'numeric',year:'numeric'})}. Team and relay wallets excluded.`;
@@ -491,7 +513,7 @@ function renderAllTime(){
     kpi('Marketplace spend',t.gSpentMarketplace,`${n(t.marketplacePurchases)} purchases`,{unit:'G$',spark:sumDays('marketplaceSpend')})+kpi('Revenue to Valor',t.revenue,`${n(t.marketplaceRevenue)} market, ${n(t.withdrawFeeRevenue)} withdrawal fees, ${n(t.duelCutRevenue)} duel cut`,{unit:'G$',spark:sumDays('revenue')})+kpi('Rewards paid',t.rewardsPaid,t.prizesPaid!==undefined?`${n(t.rewardsGameplay)} gameplay, ${n(t.prizesPaid)} season and campaign prizes`:'Both reward pools',{unit:'G$',spark:sumDays('rewards')})+kpi('Duel stakes',t.duelStaked,`${n(t.duelStakes)} stakes, ${n(t.duelPaidToWinners)} to winners, ${n(t.duelRefunded)} refunded, ${n(t.duelUnsettled)} still held`,{unit:'G$',spark:sumDays('staked')});
 }
 
-const DEF={player:'Player',active:'Active player',gMoved:'G$ moved',gSpentInApp:'G$ spent in app',revenue:'Revenue to Valor',withdrawFee:'Withdrawal fee',duelCut:'Duel house cut',rewards:'Rewards',staked:'Duel stakes',prizes:'Prizes',battles:'Battles',runs:'Runs started',duelUnsettled:'Unsettled stakes',offchain:'Not on-chain yet'};
+const DEF={gooddata:'As GoodData counts it',player:'Player',active:'Active player',gMoved:'G$ moved',gSpentInApp:'G$ spent in app',revenue:'Revenue to Valor',withdrawFee:'Withdrawal fee',duelCut:'Duel house cut',rewards:'Rewards',staked:'Duel stakes',prizes:'Prizes',battles:'Battles',runs:'Runs started',duelUnsettled:'Unsettled stakes',offchain:'Not on-chain yet'};
 function renderMethod(){
   $('defs').innerHTML=Object.entries(D.definitions).map(([k,v],i)=>`<details${i===0?' open':''}><summary>${esc(DEF[k]||k)}</summary><p>${esc(v)}</p></details>`).join('')+
   `<details><summary>Excluded wallets</summary><p>Team wallets are left out so the numbers reflect real players.</p><div class="wl">${D.excludedWallets.map(w=>`<div><code>${esc(w.wallet.slice(0,8))}…${esc(w.wallet.slice(-6))}</code><span style="color:var(--mut)">${esc(w.label)}</span><a href="https://celoscan.io/address/${esc(w.wallet)}" target="_blank" rel="noopener">Celoscan ↗</a></div>`).join('')}</div></details>`;
@@ -549,7 +571,7 @@ async function load(){
   try{D=await getData();
     const age=(Date.now()-new Date(D.asOf))/36e5,l=$('live');l.className='live'+(age>12?' stale':'');
     $('liveTxt').innerHTML=`<span class="lbl">Data as of </span>${new Date(D.asOf).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;l.title=new Date(D.asOf).toUTCString();
-    renderHero();renderSeason();renderAllTime();renderMethod();buildTabs();plot(first);watch();
+    renderHero();renderSeason();renderGoodData();renderAllTime();renderMethod();buildTabs();plot(first);watch();
     if(!first)toast('Data refreshed');first=false;
   }catch(e){$('liveTxt').textContent='Offline';$('live').className='live stale';toast('Could not load data: '+e.message)}
   b.disabled=false;$('rfI').classList.remove('spin');

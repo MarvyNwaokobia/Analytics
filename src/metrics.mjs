@@ -372,6 +372,78 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   const lastDone = [...weekly].reverse().find((w) => w.retainedNextWeek !== null && w.active > 0)
   const latestRetentionPct = lastDone ? Math.round((1000 * lastDone.retainedNextWeek) / lastDone.active) / 10 : null
 
+  // ---- As GoodData counts it: by transaction SENDER, since the season window opens.
+  // GoodData (the GoodBuilders source of truth) counts a wallet only when it sends a transaction to
+  // one of the project's addresses; the relay counts as a wallet too. These mirror its definitions,
+  // with a players-only figure beside each (relay, team wallets and contracts left out).
+  let gooddata = null
+  if (project.season) {
+    const S = tsOf(project.season.start)
+    let sent = []
+    try {
+      sent = db.prepare(
+        'SELECT s.tx_hash AS tx, s.sender AS w, b.ts FROM tx_senders s JOIN blocks b ON b.block = s.block WHERE s.project = ? AND b.ts >= ?',
+      ).all(key, S)
+    } catch { /* older index without tx_senders */ }
+    const first = new Map()
+    const weeksOf = new Map()
+    for (const r of sent) {
+      if (!first.has(r.w) || r.ts < first.get(r.w)) first.set(r.w, r.ts)
+      if (!weeksOf.has(r.w)) weeksOf.set(r.w, new Set())
+      weeksOf.get(r.w).add(weekKey(r.ts))
+    }
+    const senders = [...first.keys()]
+    const players = senders.filter(isPlayerish)
+    // Onboarded: first transaction within 24h after GoodDollar verification (Valor's on-chain
+    // VerificationRecorded is the closest timestamp we have to the face scan itself).
+    const onboarded = (ws) => ws.filter((w) => { const v = verTs.get(w); const f = first.get(w); return v != null && f >= v && f - v <= DAY }).length
+    // Week-1 retention, pooled: wallets whose first transaction fell in a complete week from the
+    // week of 2026-11-16, and the share that sent another the following week.
+    const nowWk = weekKey(now)
+    const fromWk = weekKey(tsOf('2026-11-16'))
+    const retention = (ws) => {
+      let cohort = 0, back = 0
+      for (const w of ws) {
+        const fw = weekKey(first.get(w))
+        if (fw < fromWk || fw + 1 >= nowWk) continue // the following week must be over
+        cohort++
+        if (weeksOf.get(w).has(fw + 1)) back++
+      }
+      return { cohort, back, pct: cohort ? Math.round((1000 * back) / cohort) / 10 : null }
+    }
+    const weeklyGd = []
+    for (let wk = weekKey(S); wk <= nowWk; wk++) {
+      const inWk = sent.filter((r) => weekKey(r.ts) === wk)
+      const ws = new Set(inWk.map((r) => r.w))
+      weeklyGd.push({
+        weekStart: weekStart(wk),
+        wallets: ws.size,
+        players: [...ws].filter(isPlayerish).length,
+        newPlayers: players.filter((w) => weekKey(first.get(w)) === wk).length,
+        txsByPlayers: inWk.filter((r) => isPlayerish(r.w)).length,
+        txsByRelay: inWk.filter((r) => relays.has(r.w)).length,
+      })
+    }
+    const ret = retention(senders)
+    const retPlayers = retention(players)
+    gooddata = {
+      since: project.season.start,
+      txs: [...txTs.values()].filter((ts) => ts >= S).length,
+      txsWithSender: sent.length,
+      txsByPlayers: sent.filter((r) => isPlayerish(r.w)).length,
+      txsByRelay: sent.filter((r) => relays.has(r.w)).length,
+      activeWallets: senders.length,
+      activePlayers: players.length,
+      verifiedActive: senders.filter((w) => ver.get(w)?.is_verified === 1).length,
+      verifiedActivePlayers: players.filter((w) => ver.get(w)?.is_verified === 1).length,
+      onboarded: onboarded(senders),
+      onboardedPlayers: onboarded(players),
+      retentionWeek1Pct: ret.pct, retentionCohort: ret.cohort, retentionBack: ret.back,
+      retentionWeek1PctPlayers: retPlayers.pct,
+      weekly: weeklyGd,
+    }
+  }
+
   // ---- Groups (off-chain, from the Valor API via the indexer)
   let groups = null, groupsFetchedAt = null
   try {
@@ -481,10 +553,11 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
       revenue: 'G$ Valor keeps: marketplace sales and resale fees, plus the withdrawal fee (relay-sent transfers into the treasury), plus the duel house cut (stake pair minus the winner\'s prize).',
       withdrawFee: 'The cut of each in-app withdrawal, sent by the relay to the treasury wallet. G$ sent to the treasury by hand is not counted.',
       duelCut: 'A reward-pool payout counts as a duel win when it equals the winner\'s share of a stake tier and the winner staked that tier in the previous 30 days. The cut stays in the pool.',
+      gooddata: 'Counted the way GoodData (the GoodBuilders source of truth) counts: from the wallet that SENDS each transaction to a Valor contract, since the season window opens. Active wallets include the relay, as GoodData does; the players figure leaves out the relay, team wallets and contracts. Verified = GoodDollar-whitelisted now. Onboarded = first transaction within 24 hours after the wallet\'s on-chain VerificationRecorded. Week-1 retention pools every complete week from 16 November.',
       offchain: 'Groups are not in these contracts. They come from the Valor database through its public API: a group counts once it has at least one member.',
     },
     excludedWallets: [...excluded].map(([wallet, label]) => ({ wallet, label })),
-    groups, groupsFetchedAt, totals, prizePrograms: programs, days, weekly, latestRetentionPct, season,
+    gooddata, groups, groupsFetchedAt, totals, prizePrograms: programs, days, weekly, latestRetentionPct, season,
   }
 }
 

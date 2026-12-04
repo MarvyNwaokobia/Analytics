@@ -40,6 +40,12 @@ export function openDb(file = path.join(dir, '..', 'data', 'analytics.db')) {
     CREATE TABLE IF NOT EXISTS groups_snapshot (
       project TEXT PRIMARY KEY, body TEXT NOT NULL, fetched_at INTEGER NOT NULL
     );
+    -- Who SENT each transaction that touched a project contract. GoodData counts a user only
+    -- when their wallet sends the transaction, so this is what mirrors its numbers.
+    CREATE TABLE IF NOT EXISTS tx_senders (
+      project TEXT NOT NULL, tx_hash TEXT NOT NULL, sender TEXT NOT NULL, block INTEGER NOT NULL,
+      PRIMARY KEY (project, tx_hash)
+    );
     CREATE TABLE IF NOT EXISTS blocks (block INTEGER PRIMARY KEY, ts INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS cursor (project TEXT PRIMARY KEY, last_block INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS verified (
