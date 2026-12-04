@@ -385,6 +385,11 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
         'SELECT s.tx_hash AS tx, s.sender AS w, b.ts FROM tx_senders s JOIN blocks b ON b.block = s.block WHERE s.project = ? AND b.ts >= ?',
       ).all(key, S)
     } catch { /* older index without tx_senders */ }
+    // Only transactions a Valor contract itself took part in (it emitted an event): GoodData counts
+    // transactions to or from the project's addresses, so a plain G$ token transfer that merely
+    // credits a pool (the team topping it up, an old relay transferFrom) is not one of them.
+    const projectTx = new Set(events.map((e) => e.tx))
+    sent = sent.filter((r) => projectTx.has(r.tx))
     const first = new Map()
     const weeksOf = new Map()
     for (const r of sent) {
@@ -428,7 +433,7 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
     const retPlayers = retention(players)
     gooddata = {
       since: project.season.start,
-      txs: [...txTs.values()].filter((ts) => ts >= S).length,
+      txs: sent.length,
       txsWithSender: sent.length,
       txsByPlayers: sent.filter((r) => isPlayerish(r.w)).length,
       txsByRelay: sent.filter((r) => relays.has(r.w)).length,
