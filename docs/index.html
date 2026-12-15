@@ -220,6 +220,35 @@ section{padding:84px 0 0;position:relative}
 .stat .v{font:700 22px var(--display);margin-top:4px}
 .stat .c{font-size:12px;color:var(--mut)}
 
+/* retention */
+.rt-now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;padding:26px 28px;align-items:center}
+.rt-now .k{font:600 11px var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+.rt-now .big{font:700 clamp(48px,7vw,84px)/1 var(--display);margin:10px 0 4px}
+.rt-now .big small{font:700 .42em var(--display);margin-left:4px;-webkit-text-fill-color:var(--dim)}
+.rt-now .cap{color:var(--text);font-size:15px}
+.rt-now .cmp{margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.rt-now .note{margin-top:12px;font-size:12px;color:var(--dim)}
+.rt-chart svg{width:100%;height:auto;display:block;overflow:visible}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid var(--gold-2);vertical-align:middle;margin-right:7px}
+.legend i.d{border-top:2px dashed var(--cy)}
+.bars{display:flex;align-items:stretch;gap:10px;height:230px;padding:26px 22px 16px}
+.bar{display:flex;flex-direction:column;flex:1;min-width:0}
+.bar .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bar .bv{font:700 12px var(--body);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.bar i{display:block;width:100%;max-width:58px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--gold-2),var(--gold-3));min-height:3px}
+.bar.now i{background:repeating-linear-gradient(45deg,rgba(234,179,8,.6) 0 6px,rgba(234,179,8,.22) 6px 12px);border:1px dashed var(--gold)}
+.bar .bl{font-size:11px;color:var(--dim);margin-top:8px;text-align:center;white-space:nowrap}
+.bar .bs{font-size:10px;color:var(--dim);text-align:center;font-variant-numeric:tabular-nums}
+.cg{width:100%;border-collapse:separate;border-spacing:4px;font-size:12.5px;min-width:560px}
+.cg th{font:600 10px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-align:center;padding:4px 6px;white-space:nowrap}
+.cg th:first-child,.cg td:first-child{text-align:left}
+.cg td{text-align:center;padding:9px 6px;border-radius:8px;font-variant-numeric:tabular-nums;font-weight:600}
+.cg td.n{background:none;color:var(--mut);font-weight:500}
+.cg td.p{outline:1px dashed rgba(234,179,8,.55);outline-offset:-2px}
+.cg td.e{background:none}
+.note-line{font-size:12.5px;color:var(--dim);margin:12px 4px 0}
+
 /* method */
 details{border:1px solid var(--line);border-radius:14px;background:var(--surf);margin-bottom:10px;transition:border-color .2s}
 details[open]{border-color:rgba(234,179,8,.35)}
@@ -250,6 +279,7 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
   .strip{grid-template-columns:repeat(2,minmax(0,1fr))}
   .panel .in{grid-template-columns:1fr;padding:26px 22px}
   .links{display:none}.stats{grid-template-columns:repeat(2,1fr)}
+  .rt-now{grid-template-columns:1fr;padding:22px 18px}
 }
 @media(max-width:620px){
   .wrap{padding:0 16px}
@@ -261,6 +291,9 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
   .plot{height:260px}
   .xp{padding:16px 14px}
   .brand small{display:none}
+  .bars{gap:6px;padding:26px 12px 16px}
+  .bar:nth-last-child(n+8){display:none}
+  .bar .bv{font-size:11px}.bar .bl{font-size:10px}.bar .bs{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
 </style>
@@ -272,7 +305,7 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
   <div class="wrap in">
     <a class="brand" href="#top"><img src="assets/valor-mark.png" alt="Valor"><span><b>VALOR</b><small>ANALYTICS</small></span></a>
     <nav class="links" aria-label="Sections">
-      <a href="#season">Season 5</a><a href="#gooddata">GoodData view</a><a href="#explorer">Explorer</a><a href="#alltime">All time</a><a href="#method">Method</a>
+      <a href="#season">Season 5</a><a href="#retention">Retention</a><a href="#gooddata">GoodData view</a><a href="#explorer">Explorer</a><a href="#alltime">All time</a><a href="#method">Method</a>
     </nav>
     <div class="sp"></div>
     <span class="live" id="live"><span class="pulse"></span><span id="liveTxt">Loading</span></span>
@@ -311,6 +344,17 @@ footer .r{font-size:13px;color:var(--mut);display:flex;gap:22px;flex-wrap:wrap}
       <div class="tl"><div class="rail"><i id="railFill"></i></div><div class="steps" id="steps"></div></div>
       <div class="card detail" id="detail"></div>
     </div>
+  </section>
+
+  <section id="retention">
+    <div class="sh rv"><div><span class="kicker">Are players coming back</span><h2>Retention</h2><p id="rtSub"></p></div><span class="chip" id="rtChip"></span></div>
+    <div class="card rv" style="transform:none"><div class="rt-now" id="rtNow"></div></div>
+    <div class="sub rv">Week over week</div>
+    <div class="card rv" style="transform:none"><div class="bars" id="rtBars"></div><p class="note-line" id="rtBarsNote" style="padding:0 22px 16px;margin:0"></p></div>
+    <div class="sub rv">New players</div>
+    <div class="grid g3" id="rtEarly"></div>
+    <div class="sub rv">Cohorts: who is still around</div>
+    <div class="card rv" style="overflow-x:auto;transform:none;padding:16px 18px"><div id="rtGrid"></div></div>
   </section>
 
   <section id="gooddata">
@@ -378,7 +422,8 @@ function countTo(el,to,fmt=compact,dur=1500){
   const f=now=>{const p=Math.min(1,(now-t0)/dur);el.textContent=fmt(from+(to-from)*ease(p));if(p<1)el._r=requestAnimationFrame(f)};
   el._r=requestAnimationFrame(f);
 }
-const fmtOf=c=>c.dataset.f==='n'?n:compact;
+const n1=v=>n(v,1);
+const fmtOf=c=>c.dataset.f==='n'?n:c.dataset.f==='p'?n1:compact;
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;io.unobserve(t);
   t.classList.add('in');
   if(t.dataset.count!=null)countTo(t,Number(t.dataset.count),fmtOf(t));
@@ -416,7 +461,7 @@ function spark(vals,color='#eab308'){
 })();
 
 /* nav + parallax */
-const secs=['season','explorer','alltime','method'].map($);
+const secs=['season','retention','gooddata','explorer','alltime','method'].map($);
 function tab(){let cur='';for(const s of secs)if(s.getBoundingClientRect().top<=160)cur=s.id;document.querySelectorAll('.links a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur))}
 addEventListener('scroll',()=>{$('nav').classList.toggle('solid',scrollY>40);if(!RM&&scrollY<1000)$('art').style.transform=`translateY(${scrollY*.22}px) scale(${1+scrollY*.0002})`;tab()},{passive:true});
 
@@ -487,6 +532,56 @@ function renderSeason(){
   $('steps').onclick=ev=>{const b=ev.target.closest('.step');if(!b)return;sel=Number(b.dataset.i);paint()};paint();
 }
 
+function renderRetention(){
+  const R=D.retention;
+  if(!R){$('retention').hidden=true;document.querySelector('.links a[href="#retention"]').hidden=true;return}
+  const L=R.lastWeek,day=Math.min(7,Math.max(1,Math.ceil(R.daysElapsed)));
+  $('rtChip').className='chip ok';$('rtChip').innerHTML=`<span class="pulse"></span> Week in progress · day ${day} of 7`;
+  $('rtSub').textContent='Of the players who were active, how many are back. Weeks run Monday to Sunday, UTC.';
+  const delta=R.pct!=null&&L.pctSamePoint!=null?Math.round((R.pct-L.pctSamePoint)*10)/10:null;
+  const tag=delta==null?'':`<span class="tag ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${n(Math.abs(delta),1)} pts</span>`;
+  /* chart: share of the base back by the end of each day, this week against last week */
+  const W=440,H=200,pd={l:38,r:14,t:16,b:28},iw=W-pd.l-pd.r,ih=H-pd.t-pd.b,days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const toPct=(a,base)=>a.map(v=>v==null||!base?null:v/base*100),tw=toPct(R.curve.thisWeek,R.base),lw=toPct(R.curve.lastWeek,L.base);
+  const top=Math.max(10,Math.ceil(Math.max(0,...tw.filter(v=>v!=null),...lw.filter(v=>v!=null))/10)*10);
+  const X=i=>pd.l+i/6*iw,Y=v=>pd.t+ih-v/top*ih;
+  const path=a=>{let d='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true});return d};
+  let grid='';for(let i=0;i<=4;i++){const v=top*i/4,y=Y(v);grid+=`<line x1="${pd.l}" x2="${W-pd.r}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,${i?.06:.14})" ${i?'stroke-dasharray="3 5"':''}/><text x="${pd.l-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#6c6c84">${n(v,0)}%</text>`}
+  const lastIdx=tw.reduce((b,v,i)=>v!=null?i:b,0),xl=days.map((d,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="${i===lastIdx?'#fde047':'#6c6c84'}">${d}</text>`).join('');
+  const endDot=tw[lastIdx]!=null?`<circle cx="${X(lastIdx)}" cy="${Y(tw[lastIdx])}" r="5" fill="#07070b" stroke="#fde047" stroke-width="2.5"/>`:'';
+  $('rtNow').innerHTML=`<div><div class="k">Back this week, so far</div>
+    <div class="big gold-text num">${R.pct==null?'n/a':`<span data-count="${R.pct}" data-f="p">0</span><small>%</small>`}</div>
+    <div class="cap"><b class="num">${n(R.back)}</b> of <b class="num">${n(R.base)}</b> players active the week of ${dfmt(L.weekStart,{month:'long',day:'numeric'})} have been active again since Monday.</div>
+    <div class="cmp">${tag}<span>${L.pctSamePoint==null?'No earlier week to compare.':`Last week was at <b class="num">${n(L.pctSamePoint,1)}%</b> at this point and finished at <b class="num">${n(L.pctFinal,1)}%</b>.`}</span></div>
+    <div class="note">Not final. Players have until Sunday night, so this only climbs. ${n(R.activeSoFar)} players active so far this week.</div></div>
+    <div class="rt-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of last week's players back, by day of the week">${grid}${xl}
+      <path d="${path(lw)}" fill="none" stroke="#5eead4" stroke-width="2" stroke-dasharray="5 5" stroke-linejoin="round" opacity=".9"/>
+      <path d="${path(tw)}" fill="none" stroke="#fde047" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>${endDot}</svg>
+      <div class="legend"><span><i></i>This week</span><span><i class="d"></i>Last week</span><span style="margin-left:auto">Share of the base back by the end of each day</span></div></div>`;
+  $('rtNow').querySelectorAll('[data-count]').forEach(c=>countTo(c,Number(c.dataset.count),n1,1200));
+
+  /* weeks: the finished weeks, then the one still running */
+  const done=D.weekly.filter(w=>w.retainedNextWeek!=null&&w.active>=10).slice(-11).map(w=>({start:w.weekStart,base:w.active,back:w.retainedNextWeek,pct:w.retainedNextWeek/w.active*100}));
+  const rows=[...done,...(R.base?[{start:L.weekStart,base:R.base,back:R.back,pct:R.pct,live:true}]:[])];
+  const ymax=Math.max(10,...rows.map(r=>r.pct))/0.82;
+  $('rtBars').innerHTML=rows.map(r=>`<div class="bar${r.live?' now':''}" title="${n(r.back)} of ${n(r.base)} players active the week of ${dfmt(r.start,{month:'long',day:'numeric'})} were back the week after${r.live?' (so far)':''}"><div class="col"><span class="bv">${n(r.pct,1)}%</span><i style="height:${(r.pct/ymax*100).toFixed(1)}%"></i></div><span class="bl">${dfmt(r.start)}</span><span class="bs">${n(r.back)}/${n(r.base)}</span></div>`).join('');
+  $('rtBarsNote').textContent='Each bar: of the players active that week, the share active again the week after. The striped bar is the week still in progress. Weeks with fewer than 10 active players are left out.';
+
+  /* early return */
+  const E=R.early,NL=R.newLastWeek;
+  $('rtEarly').innerHTML=
+    kpi('Back the next day',E.day1.pct==null?'n/a':E.day1.pct,`${n(E.day1.back)} of ${n(E.day1.cohort)} players who joined in the last 90 days were active the day after`,{unit:E.day1.pct==null?'':'%',f:'p'})+
+    kpi('Back within a week',E.week1.pct==null?'n/a':E.week1.pct,`${n(E.week1.back)} of ${n(E.week1.cohort)} were active at some point in their first 7 days after joining`,{unit:E.week1.pct==null?'':'%',f:'p'})+
+    kpi("Last week's new players",NL.pct==null?'n/a':NL.pct,`${n(NL.back)} of ${n(NL.size)} who joined last week are back this week so far`,{unit:NL.pct==null?'':'%',f:'p'});
+
+  /* cohort grid */
+  const maxK=Math.max(1,...R.cohorts.map(c=>c.cells.length));
+  const head=`<tr><th>Joined</th><th>Players</th>${Array.from({length:maxK},(_,i)=>`<th>+${i+1} wk</th>`).join('')}</tr>`;
+  const body=R.cohorts.map(c=>`<tr><td>${dfmt(c.weekStart)}</td><td class="n">${n(c.size)}</td>${Array.from({length:maxK},(_,i)=>{const x=c.cells[i];
+    if(!x)return '<td class="e"></td>';return `<td class="${x.partial?'p':''}" style="background:rgba(234,179,8,${(.07+.6*Math.min(1,x.pct/60)).toFixed(2)})" title="${n(x.n)} of ${n(c.size)} players who joined the week of ${dfmt(c.weekStart,{month:'long',day:'numeric'})} were active ${x.k} week${x.k>1?'s':''} later${x.partial?' (this week is still in progress)':''}">${n(x.pct,0)}%</td>`}).join('')}</tr>`).join('');
+  $('rtGrid').innerHTML=`<table class="cg"><thead>${head}</thead><tbody>${body}</tbody></table><p class="note-line">Players grouped by the week they joined. Each cell is the share of that group active that many weeks later. Dashed cells are the current week and will rise.</p>`;
+}
+
 function renderGoodData(){
   const G=D.gooddata;if(!G){$('gooddata').hidden=true;document.querySelector('.links a[href="#gooddata"]').hidden=true;return}
   const pct=(v)=>v==null?'n/a':`<span data-count="${v}" data-f="n">0</span>`;
@@ -505,15 +600,15 @@ function renderGoodData(){
 function renderAllTime(){
   const t=D.totals,days=D.days;
   $('atSub').textContent=`Since ${dfmt(D.startDate,{month:'long',day:'numeric',year:'numeric'})}. Team and relay wallets excluded.`;
-  const last7=days.slice(-7).reduce((s,d)=>s+d.activePlayers,0),prev7=days.slice(-14,-7).reduce((s,d)=>s+d.activePlayers,0),ret=D.latestRetentionPct;
+  const last7=days.slice(-7).reduce((s,d)=>s+d.activePlayers,0),prev7=days.slice(-14,-7).reduce((s,d)=>s+d.activePlayers,0),ret=D.latestRetentionPct,lastDoneWeek=[...D.weekly].reverse().find(w=>w.retainedNextWeek!=null&&w.active>0);
   $('players').innerHTML=kpi('Players',t.players,'Created a character and verified with GoodDollar',{spark:cum(sumDays('newPlayers')),f:'n'})+kpi('Active this month',t.mau,'Players with activity in 30 days',{spark:sumDays('activePlayers'),f:'n'})+
     kpi('Active this week',t.wau,'Players with activity in 7 days',{f:'n',tag:prev7?`<span class="tag ${last7>=prev7?'up':'down'}">${last7>=prev7?'▲':'▼'} ${pctTxt(Math.round((last7-prev7)/prev7*100))} WoW</span>`:''})+
-    kpi('Weekly retention',ret==null?'n/a':`<span data-count="${ret}" data-f="n">0</span>`,'Players who came back, last full week',{unit:ret==null?'':'%'})+kpi('Battles recorded',t.battles,'Written on-chain',{f:'n'})+kpi('Earners',t.earners,'Paid by a reward pool',{f:'n'});
+    kpi('Weekly retention',ret==null?'n/a':`<span data-count="${ret}" data-f="p">0</span>`,lastDoneWeek?`Players active the week of ${dfmt(lastDoneWeek.weekStart)} who came back the week after. Live figure in Retention.`:'Players who came back, last full week',{unit:ret==null?'':'%'})+kpi('Battles recorded',t.battles,'Written on-chain',{f:'n'})+kpi('Earners',t.earners,'Paid by a reward pool',{f:'n'});
   $('money').innerHTML=kpi('On-chain transactions',t.txs,`${n(t.txsLast30d)} in 30 days · ${n(t.txsLast7d)} in 7 days`,{spark:sumDays('txs'),f:'n'})+kpi('G$ moved',t.gMoved,'Into and out of Valor contracts',{unit:'G$',spark:sumDays('gMoved')})+kpi('G$ spent in app',t.gSpentInApp,'Sent by players into Valor',{unit:'G$',spark:sumDays('gSpent')})+
     kpi('Marketplace spend',t.gSpentMarketplace,`${n(t.marketplacePurchases)} purchases`,{unit:'G$',spark:sumDays('marketplaceSpend')})+kpi('Revenue to Valor',t.revenue,`${n(t.marketplaceRevenue)} market, ${n(t.withdrawFeeRevenue)} withdrawal fees, ${n(t.duelCutRevenue)} duel cut`,{unit:'G$',spark:sumDays('revenue')})+kpi('Rewards paid',t.rewardsPaid,t.prizesPaid!==undefined?`${n(t.rewardsGameplay)} gameplay, ${n(t.prizesPaid)} season and campaign prizes`:'Both reward pools',{unit:'G$',spark:sumDays('rewards')})+kpi('Duel stakes',t.duelStaked,`${n(t.duelStakes)} stakes, ${n(t.duelPaidToWinners)} to winners, ${n(t.duelRefunded)} refunded, ${n(t.duelUnsettled)} still held`,{unit:'G$',spark:sumDays('staked')});
 }
 
-const DEF={gooddata:'As GoodData counts it',player:'Player',active:'Active player',gMoved:'G$ moved',gSpentInApp:'G$ spent in app',revenue:'Revenue to Valor',withdrawFee:'Withdrawal fee',duelCut:'Duel house cut',rewards:'Rewards',staked:'Duel stakes',prizes:'Prizes',battles:'Battles',runs:'Runs started',duelUnsettled:'Unsettled stakes',offchain:'Not on-chain yet'};
+const DEF={retention:'Retention',gooddata:'As GoodData counts it',player:'Player',active:'Active player',gMoved:'G$ moved',gSpentInApp:'G$ spent in app',revenue:'Revenue to Valor',withdrawFee:'Withdrawal fee',duelCut:'Duel house cut',rewards:'Rewards',staked:'Duel stakes',prizes:'Prizes',battles:'Battles',runs:'Runs started',duelUnsettled:'Unsettled stakes',offchain:'Not on-chain yet'};
 function renderMethod(){
   $('defs').innerHTML=Object.entries(D.definitions).map(([k,v],i)=>`<details${i===0?' open':''}><summary>${esc(DEF[k]||k)}</summary><p>${esc(v)}</p></details>`).join('')+
   `<details><summary>Excluded wallets</summary><p>Team wallets are left out so the numbers reflect real players.</p><div class="wl">${D.excludedWallets.map(w=>`<div><code>${esc(w.wallet.slice(0,8))}…${esc(w.wallet.slice(-6))}</code><span style="color:var(--mut)">${esc(w.label)}</span><a href="https://celoscan.io/address/${esc(w.wallet)}" target="_blank" rel="noopener">Celoscan ↗</a></div>`).join('')}</div></details>`;
@@ -562,8 +657,13 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>D&&plot
 
 /* ---------- data ---------- */
 const API='https://api.github.com/repos/MarvyNwaokobia/Analytics/contents/docs/valor.json?ref=main';
-async function getData(){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
-  const r=await fetch('valor.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('data file not found');return r.json()}
+async function getData(){
+  // The same-origin copy comes first: GitHub's API is blocked on some Nigerian networks and a blocked
+  // request can hang, so it is only the fallback, and never waits longer than 8 seconds.
+  const within=(ms)=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
+  try{const r=await fetch('valor.json?t='+Date.now(),{cache:'no-store',signal:within(8000)});if(r.ok)return await r.json()}catch(e){}
+  const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store',signal:within(8000)});
+  if(!r.ok)throw new Error('data file not found');return r.json()}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
 let first=true;
 async function load(){
@@ -571,7 +671,7 @@ async function load(){
   try{D=await getData();
     const age=(Date.now()-new Date(D.asOf))/36e5,l=$('live');l.className='live'+(age>12?' stale':'');
     $('liveTxt').innerHTML=`<span class="lbl">Data as of </span>${new Date(D.asOf).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;l.title=new Date(D.asOf).toUTCString();
-    renderHero();renderSeason();renderGoodData();renderAllTime();renderMethod();buildTabs();plot(first);watch();
+    renderHero();renderSeason();renderRetention();renderGoodData();renderAllTime();renderMethod();buildTabs();plot(first);watch();
     if(!first)toast('Data refreshed');first=false;
   }catch(e){$('liveTxt').textContent='Offline';$('live').className='live stale';toast('Could not load data: '+e.message)}
   b.disabled=false;$('rfI').classList.remove('spin');

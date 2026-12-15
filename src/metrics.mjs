@@ -110,7 +110,11 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   for (const e of events) {
     const a = e.args
     switch (e.event) {
-      case 'CharacterClaimed': case 'AttemptStarted': case 'RankUp': case 'RewardDistributed': case 'DailyClaimDistributed': case 'BountyDistributed':
+      case 'AttemptStarted':
+        // telegram_join is the player proving they are in the Telegram group, not playing.
+        if (a.mode !== 'telegram_join') push(a.player, e.ts)
+        break
+      case 'CharacterClaimed': case 'RankUp': case 'RewardDistributed': case 'DailyClaimDistributed': case 'BountyDistributed':
         push(a.player, e.ts); break
       case 'BattleRecorded': push(a.winner, e.ts); push(a.loser, e.ts); break
       case 'ItemPurchased': push(a.buyer, e.ts); break
@@ -362,7 +366,10 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   const weeks = [...byWeek.keys()].sort((a, b) => a - b)
   const weekly = weeks.map((wk) => {
     const cur = byWeek.get(wk), next = byWeek.get(wk + 1)
-    const done = wk < nowWk // only completed weeks have a meaningful "next week"
+    // Only a week whose FOLLOWING week is over has a final "retained next week". Counting a week as soon as
+    // the current one began (the old `wk < nowWk`) reported the latest figure while its next week was still
+    // under way, so it kept climbing and overstated "last full week".
+    const done = wk + 1 < nowWk
     return {
       weekStart: weekStart(wk), active: cur.size,
       newPlayers: [...players].filter((w) => weekKey(playerSince(w)) === wk).length,
@@ -371,6 +378,72 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
   })
   const lastDone = [...weekly].reverse().find((w) => w.retainedNextWeek !== null && w.active > 0)
   const latestRetentionPct = lastDone ? Math.round((1000 * lastDone.retainedNextWeek) / lastDone.active) / 10 : null
+
+  // ---- retention: who came back. Same players and same "active" as everything above, so the
+  // headline matches latestRetentionPct (the season target). Weeks run Monday to Sunday, UTC.
+  const pc = (a, b) => (b ? Math.round((1000 * a) / b) / 10 : null)
+  const wkStart = (wk) => wk * 7 * DAY - 3 * DAY
+  const activeBetween = (a, b) => new Set(act.filter((x) => players.has(x.w) && x.ts >= a && x.ts < b).map((x) => x.w))
+  const both = (A, B) => [...A].filter((w) => B.has(w)).length
+  const retention = (() => {
+    const cs = wkStart(nowWk), ps = wkStart(nowWk - 1), pps = wkStart(nowWk - 2)
+    const elapsed = now - cs
+    const base = byWeek.get(nowWk - 1) ?? new Set() // last week's active players
+    const base2 = byWeek.get(nowWk - 2) ?? new Set() // the week before it
+    // How many of a base group were active by the end of each day of a week (null = day not reached yet).
+    const curve = (B, start) => Array.from({ length: 7 }, (_, d) => (start + d * DAY > now ? null : both(B, activeBetween(start, Math.min(start + (d + 1) * DAY, now + 1)))))
+    const back = both(base, activeBetween(cs, now + 1))
+    const backSamePointLast = both(base2, activeBetween(ps, ps + elapsed))
+    const backFinalLast = both(base2, byWeek.get(nowWk - 1) ?? new Set())
+    // New players of last week: are they back this week yet?
+    const lastNew = new Set([...players].filter((w) => weekKey(playerSince(w)) === nowWk - 1))
+    const lastNewBack = both(lastNew, activeBetween(cs, now + 1))
+    return {
+      weekStart: weekStart(nowWk), daysElapsed: Math.round((elapsed / DAY) * 10) / 10,
+      activeSoFar: activeBetween(cs, now + 1).size,
+      base: base.size, back, pct: pc(back, base.size),
+      lastWeek: {
+        weekStart: weekStart(nowWk - 1), base: base2.size,
+        backSamePoint: backSamePointLast, pctSamePoint: pc(backSamePointLast, base2.size),
+        backFinal: backFinalLast, pctFinal: pc(backFinalLast, base2.size),
+      },
+      curve: { thisWeek: curve(base, cs), lastWeek: curve(base2, ps) },
+      newLastWeek: { size: lastNew.size, back: lastNewBack, pct: pc(lastNewBack, lastNew.size) },
+      // Cohort grid: players grouped by the week they joined; each cell is the share active k weeks later.
+      cohorts: (() => {
+        const rows = []
+        for (let wk = Math.max(nowWk - 9, Math.min(...weeks)); wk <= nowWk; wk++) {
+          const set = new Set([...players].filter((w) => weekKey(playerSince(w)) === wk))
+          if (!set.size) continue
+          const cells = []
+          for (let k = 1; wk + k <= nowWk; k++) {
+            const n = both(set, byWeek.get(wk + k) ?? new Set())
+            cells.push({ k, n, pct: pc(n, set.size), partial: wk + k === nowWk })
+          }
+          rows.push({ weekStart: weekStart(wk), size: set.size, cells })
+        }
+        return rows
+      })(),
+      // Day 1 and the first week, for players who joined in the last 90 days and whose window is over.
+      early: (() => {
+        const dayOf = (ts) => Math.floor(ts / DAY)
+        const days = new Map()
+        for (const x of act) {
+          if (!players.has(x.w)) continue
+          if (!days.has(x.w)) days.set(x.w, new Set())
+          days.get(x.w).add(dayOf(x.ts))
+        }
+        let d1n = 0, d1b = 0, w1n = 0, w1b = 0
+        for (const [w, c] of claimTs) {
+          if (!players.has(w) || c < now - 90 * DAY) continue
+          const cd = dayOf(c), ds = days.get(w) ?? new Set()
+          if (dayOf(now) >= cd + 2) { d1n++; if (ds.has(cd + 1)) d1b++ }
+          if (dayOf(now) >= cd + 8) { w1n++; if ([1, 2, 3, 4, 5, 6, 7].some((i) => ds.has(cd + i))) w1b++ }
+        }
+        return { day1: { cohort: d1n, back: d1b, pct: pc(d1b, d1n) }, week1: { cohort: w1n, back: w1b, pct: pc(w1b, w1n) } }
+      })(),
+    }
+  })()
 
   // ---- As GoodData counts it: by transaction SENDER, since the season window opens.
   // GoodData (the GoodBuilders source of truth) counts a wallet only when it sends a transaction to
@@ -559,10 +632,11 @@ export function buildMetrics(db, key, project, now = Math.floor(Date.now() / 100
       withdrawFee: 'The cut of each in-app withdrawal, sent by the relay to the treasury wallet. G$ sent to the treasury by hand is not counted.',
       duelCut: 'A reward-pool payout counts as a duel win when it equals the winner\'s share of a stake tier and the winner staked that tier in the previous 30 days. The cut stays in the pool.',
       gooddata: 'Counted the way GoodData (the GoodBuilders source of truth) counts: from the wallet that SENDS each transaction to a Valor contract, since the season window opens. Active wallets include the relay, as GoodData does; the players figure leaves out the relay, team wallets and contracts. Verified = GoodDollar-whitelisted now. Onboarded = first transaction within 24 hours after the wallet\'s on-chain VerificationRecorded. Week-1 retention pools every complete week from 16 November.',
+      retention: 'Of the players active last week (Monday to Sunday, UTC), the share active again this week so far. A week is not over until Sunday ends, so the live figure only climbs; last week is shown at the same point of its own week for a fair comparison. Active is the same as everywhere else: played, bought, earned or moved G$. The cohort grid groups players by the week they joined and shows how many were active 1, 2, 3 weeks later. Day 1 is the share active on the day after they joined; first week is the share active at any point in the 7 days after.',
       offchain: 'Groups are not in these contracts. They come from the Valor database through its public API: a group counts once it has at least one member.',
     },
     excludedWallets: [...excluded].map(([wallet, label]) => ({ wallet, label })),
-    gooddata, groups, groupsFetchedAt, totals, prizePrograms: programs, days, weekly, latestRetentionPct, season,
+    gooddata, groups, groupsFetchedAt, totals, prizePrograms: programs, days, weekly, latestRetentionPct, retention, season,
   }
 }
 
